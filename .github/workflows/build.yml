@@ -86,6 +86,20 @@ jobs:
       - name: Empaquetar (macOS)
         if: matrix.name == 'macos'
         run: cp dist/Cyberia-macos.zip ${{ matrix.artifact }}.zip
+      - name: Crear instalador .dmg (macOS)
+        if: matrix.name == 'macos'
+        run: |
+          rm -rf dmg-stage && mkdir dmg-stage
+          ditto build/bin/Cyberia.app dmg-stage/Cyberia.app
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname Cyberia -srcfolder dmg-stage -ov -format UDZO Cyberia-macos.dmg
+      - name: Subir instalador .dmg (macOS)
+        if: matrix.name == 'macos'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyberia-macos-dmg
+          path: Cyberia-macos.dmg
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
