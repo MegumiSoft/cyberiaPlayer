@@ -123,5 +123,6 @@ jobs:
         with:
           files: |
             dist/*.zip
+            dist/*.dmg
             dist/SHA256SUMS
           generate_release_notes: true
