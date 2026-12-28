@@ -2,12 +2,16 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { api } from '../api'
 import { errorText, formatDuration } from '../format'
+import { keyText } from '../player/analysis'
+import { wheel } from '../player/harmony'
 import { analyzeAll, batch, isAnalyzed, pendingTracks } from '../player/libanalysis'
+import { bpmText, debugTitle, LOW_CONF, rowInfo, sortRows, tracksToCsv, type SortBy } from '../player/listinfo'
+import { pal, rgba } from '../player/palette'
 import { current, libraryToQueue, player, playIndex, prefetch, setQueue } from '../player/engine'
 import { playlistName, moveTrackTo } from '../player/trackops'
 import ConvertDialog from './ConvertDialog.vue'
 import TrackDialogs from './TrackDialogs.vue'
-import { guarded, loadLibrary, selectedPlaylist, state, toast, trackUrl } from '../store'
+import { guarded, loadLibrary, selectedPlaylist, state, toast, trackUrl, ui } from '../store'
 import type { LibPlaylist } from '../types'
 
 const query = ref('')
@@ -36,6 +40,44 @@ const tracks = computed(() => {
 })
 const playingPath = computed(() => current()?.track.path ?? '')
 
+// ---- BPM y tonalidad por canción, y orden de la lista
+const sortBy = ref<SortBy>('none')
+const sortDir = ref<1 | -1>(1)
+const notation = computed(() => state.settings?.keyNotation ?? 'camelot')
+const info = computed(() => new Map(tracks.value.map((t) => [t.path, rowInfo(t)])))
+const shown = computed(() => sortRows(tracks.value, sortBy.value, sortDir.value, (t) => info.value.get(t.path) ?? rowInfo(t)))
+
+/** Clic en una cabecera: primero ascendente, luego descendente y, al tercer clic, vuelve al orden de la carpeta. */
+function sortOn(by: Exclude<SortBy, 'none'>) {
+  if (sortBy.value !== by) {
+    sortBy.value = by
+    sortDir.value = 1
+  } else if (sortDir.value === 1) sortDir.value = -1
+  else sortBy.value = 'none'
+}
+const arrow = (by: SortBy) => (sortBy.value !== by ? '' : sortDir.value === 1 ? ' ▲' : ' ▼')
+const keyColor = (t: { path: string }) => {
+  const k = info.value.get(t.path)?.key
+  return k ? { color: rgba(pal((wheel(k).n - 1) / 11), 1) } : undefined
+}
+const lowConf = (t: { path: string }) => {
+  const c = info.value.get(t.path)?.conf
+  return ui.debug && c !== null && c !== undefined && c < LOW_CONF
+}
+const dbgTitle = (t: { path: string }) => {
+  const i = info.value.get(t.path)
+  return ui.debug && i ? debugTitle(i) : undefined
+}
+
+async function copyCsv() {
+  try {
+    await navigator.clipboard.writeText(tracksToCsv(shown.value))
+    toast(`CSV de ${shown.value.length} canciones copiado al portapapeles`)
+  } catch (e) {
+    toast(errorText(e))
+  }
+}
+
 // Al buscar, si la carpeta abierta ya no está en la lista se salta a la primera que coincide.
 watch(folders, (list) => {
   if (list.length && !list.some((p) => p.id === pl.value?.id)) state.selected = list[0].id
@@ -48,10 +90,16 @@ function choose(p: LibPlaylist) {
 function play(i: number) {
   const p = pl.value
   if (!p) return
-  const t = tracks.value[i]
+  const t = shown.value[i]
+  if (sortBy.value !== 'none') {
+    // Con la lista ordenada la cola sigue ese mismo orden (si no, «siguiente» saltaría a otra canción).
+    const list = sortRows(p.tracks, sortBy.value, sortDir.value, rowInfo)
+    setQueue(libraryToQueue({ ...p, tracks: list }, trackUrl), list.findIndex((x) => x.path === t.path))
+    return
+  }
   const idx = p.tracks.findIndex((x) => x.path === t.path)
-  // Si la lista ya está en la cola solo se salta a la pista; si no, se carga entera.
-  if (player.queue[0]?.playlist === p.name && player.queue.length === p.tracks.length) playIndex(idx)
+  // Si la lista ya está en la cola (y en este orden) solo se salta a la pista; si no, se carga entera.
+  if (player.queue[0]?.playlist === p.name && player.queue.length === p.tracks.length && player.queue[idx]?.track.path === t.path) playIndex(idx)
   else setQueue(libraryToQueue(p, trackUrl), idx)
 }
 
@@ -180,9 +228,15 @@ function onDrop(e: DragEvent, dest: LibPlaylist) {
         </button>
         <div v-if="!folders.length" class="hint">SIN COINCIDENCIAS</div>
       </div>
+      <div class="trkhead">
+        <span class="t">CANCIÓN</span>
+        <button class="b" :class="{ on: sortBy === 'bpm' }" title="Ordenar por BPM" @click="sortOn('bpm')">BPM{{ arrow('bpm') }}</button>
+        <button class="k" :class="{ on: sortBy === 'key' }" title="Ordenar por tonalidad" @click="sortOn('key')">KEY{{ arrow('key') }}</button>
+        <span class="d">TIEMPO</span>
+      </div>
       <ul class="tracks">
         <li
-          v-for="(t, i) in tracks"
+          v-for="(t, i) in shown"
           :key="t.id"
           class="trk"
           :class="{ cur: playingPath === t.path, todo: !isAnalyzed(t) }"
@@ -192,8 +246,12 @@ function onDrop(e: DragEvent, dest: LibPlaylist) {
         >
           <span class="i">{{ i + 1 }}.</span>
           <span class="t">{{ t.title }}</span>
-          <button class="mv" title="Mover a otra playlist" @click.stop="openPicker(t)">MOVER</button>
-          <button class="mv del" title="Enviar a la papelera" @click.stop="askTrash(t)">BORRAR</button>
+          <span class="acts">
+            <button class="mv" title="Mover a otra playlist" @click.stop="openPicker(t)">MOVER</button>
+            <button class="mv del" title="Enviar a la papelera" @click.stop="askTrash(t)">BORRAR</button>
+          </span>
+          <span class="b" :class="{ low: lowConf(t) }" :title="dbgTitle(t)">{{ bpmText(info.get(t.path) ?? { bpm: 0 }) }}<template v-if="lowConf(t)">?</template></span>
+          <span class="k" :style="keyColor(t)">{{ keyText(info.get(t.path)?.key ?? null, notation) }}</span>
           <span class="d">{{ formatDuration(state.durations[t.path]) || '--:--' }}</span>
         </li>
         <li v-if="!tracks.length" class="empty" style="padding: 18px 8px">
@@ -218,6 +276,7 @@ function onDrop(e: DragEvent, dest: LibPlaylist) {
       <button class="btn" @click="loadLibrary">Refresh</button>
       <button class="btn" @click="pickRoot">Folder…</button>
       <button class="btn" @click="guarded(() => api.openDownloads())">Open</button>
+      <button v-if="ui.debug" class="btn" title="Copia al portapapeles el análisis de esta lista (CSV)" @click="copyCsv">CSV</button>
     </div>
 
     <TrackDialogs ref="dlg" />

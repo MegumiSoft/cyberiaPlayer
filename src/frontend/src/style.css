@@ -904,6 +904,70 @@ input[type='checkbox'] {
 .trk.cur .d {
   color: #fff;
 }
+/* Columnas de BPM, tonalidad y duración (la cabecera comparte los anchos). Los números van más chicos para dejar sitio al título. */
+.trk .b,
+.trkhead .b {
+  width: calc(48px * var(--fs, 1));
+  text-align: right;
+  flex: none;
+}
+.trk .k,
+.trkhead .k {
+  width: calc(30px * var(--fs, 1));
+  text-align: center;
+  flex: none;
+}
+.trk .d,
+.trkhead .d {
+  min-width: calc(38px * var(--fs, 1));
+  text-align: right;
+  flex: none;
+}
+.trk .b,
+.trk .k,
+.trk .d {
+  font-size: calc(13px * var(--fs, 1));
+}
+.trk .b {
+  color: var(--cyan);
+}
+.trk .b.low {
+  color: var(--yellow);
+}
+.trk.cur .b,
+.trk.cur .k {
+  color: #fff !important;
+}
+.trkhead {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px 3px 38px;
+  margin-top: 6px;
+  font: 400 calc(8px * var(--fs, 1)) var(--px);
+  color: var(--dimmer);
+  letter-spacing: 1px;
+  background: #0c0c11;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+}
+.trkhead .t {
+  flex: 1;
+  min-width: 0;
+}
+.trkhead button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.trkhead button:hover,
+.trkhead button.on {
+  color: var(--cyan);
+}
 .libfoot {
   display: flex;
   gap: 6px;
@@ -1220,3 +1284,20 @@ input[type='checkbox'] {
 .convopt input { margin-top: 3px; }
 .convname { width: 100%; margin-top: 6px; }
 .convlist { margin: 4px 0 0; padding-left: 16px; font-size: 12px; opacity: 0.85; word-break: break-all; }
+
+/* BPM · tonalidad en las listas de Exportar y del selector de referencia */
+.explist .bk { color: var(--cyan); font-size: calc(11px * var(--fs, 1)); white-space: nowrap; min-width: calc(88px * var(--fs, 1)); text-align: right; }
+.pick li .pb { color: var(--cyan); white-space: nowrap; margin-left: auto; }
+.sortseg { flex: none; }
+.sortseg button { white-space: nowrap; }
+
+/* MOVER / BORRAR flotan sobre el título al pasar el cursor, así las columnas de BPM, KEY y tiempo no se mueven ni se recortan */
+.trk { position: relative; }
+.trk .acts {
+  position: absolute;
+  right: calc(116px * var(--fs, 1) + 32px); /* ancho de BPM + KEY + tiempo, más los huecos y el margen de la fila */
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 4px;
+}

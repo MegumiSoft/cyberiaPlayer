@@ -2,7 +2,9 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { api } from '../api'
 import { errorText } from '../format'
+import { keyText } from '../player/analysis'
 import { isAnalyzed } from '../player/libanalysis'
+import { bpmText, rowInfo, sortRows, type SortBy } from '../player/listinfo'
 import { guarded, loadLibrary, state, toast } from '../store'
 import type { LibTrack, USBInfo, USBJob, USBPreview, USBStatus, USBVolume } from '../types'
 
@@ -96,6 +98,18 @@ const shownRows = computed(() => {
   return q ? rows.value.filter((r) => norm(r.name).includes(q)) : rows.value
 })
 const MAXROWS = 500
+const sortBy = ref<SortBy>('none')
+const sortDir = ref<1 | -1>(1)
+/** Mismo ciclo que en la biblioteca: ascendente, descendente y, al tercer clic, el orden original. */
+function sortOn(by: Exclude<SortBy, 'none'>) {
+  if (sortBy.value !== by) {
+    sortBy.value = by
+    sortDir.value = 1
+  } else if (sortDir.value === 1) sortDir.value = -1
+  else sortBy.value = 'none'
+}
+const arrow = (by: SortBy) => (sortBy.value !== by ? '' : sortDir.value === 1 ? ' ▲' : ' ▼')
+const notation = computed(() => state.settings?.keyNotation ?? 'camelot')
 const trackRows = computed(() => {
   const q = norm(filter.value.trim())
   const out: { t: LibTrack; pl: string }[] = []
@@ -105,7 +119,9 @@ const trackRows = computed(() => {
   }
   return out
 })
-const shownTracks = computed(() => trackRows.value.slice(0, MAXROWS))
+// Se ordena toda la lista (no solo las 500 visibles) para que el principio sea de verdad el menor o el mayor.
+const sortedTracks = computed(() => sortRows(trackRows.value, sortBy.value, sortDir.value, (r) => rowInfo(r.t)))
+const shownTracks = computed(() => sortedTracks.value.slice(0, MAXROWS))
 const nPicked = computed(() => rows.value.filter((r) => picked[r.path]).length)
 const nTracks = computed(() => Object.values(pickedTr).filter(Boolean).length)
 
@@ -278,6 +294,10 @@ onUnmounted(() => {
             <option value="">Todas las playlists</option>
             <option v-for="p in state.library.playlists" :key="p.path" :value="p.path">{{ p.name }}</option>
           </select>
+          <div v-if="view === 'tracks'" class="seg sortseg" title="Ordenar las canciones">
+            <button :class="{ on: sortBy === 'bpm' }" @click="sortOn('bpm')">BPM{{ arrow('bpm') }}</button>
+            <button :class="{ on: sortBy === 'key' }" @click="sortOn('key')">KEY{{ arrow('key') }}</button>
+          </div>
           <button class="btn small" @click="setAll(true)">{{ filter || srcPl ? 'Marcar visibles' : 'Todas' }}</button>
           <button class="btn small" @click="setAll(false)">Ninguna</button>
         </div>
@@ -318,6 +338,7 @@ onUnmounted(() => {
               <label>
                 <input v-model="pickedTr[r.t.path]" type="checkbox" />
                 <span class="nm" :class="{ todo: !isAnalyzed(r.t) }">{{ r.t.title }}</span>
+                <span class="bk">{{ bpmText(rowInfo(r.t)) }} · {{ keyText(rowInfo(r.t).key, notation) }}</span>
                 <span class="meta">{{ r.pl }}<template v-if="UNSUPPORTED.includes(r.t.ext)"> · <b class="amber">no compatible</b></template></span>
               </label>
             </li>

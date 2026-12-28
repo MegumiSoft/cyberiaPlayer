@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { api } from '../api'
+import { ANALYSIS_VERSION } from '../player/analysis'
 import { player } from '../player/engine'
-import { guarded, loadLibrary, state, toast } from '../store'
+import { guarded, loadLibrary, setDebug, state, toast, ui } from '../store'
 import type { Settings } from '../types'
 import { FORMATS, LOSSLESS, QUALITIES } from '../types'
 
+const appVersion = __APP_VERSION__
+const appCommit = __APP_COMMIT__
 const s = computed(() => state.settings)
 const st = computed(() => state.status)
 const lossless = computed(() => !!s.value && LOSSLESS.includes(s.value.format))
@@ -159,6 +162,19 @@ async function spotifyLogout() {
           <summary>Diagnóstico de arranque</summary>
           <pre>{{ player.log.length ? player.log.join('\n') : 'Reproduce una canción y vuelve aquí.' }}</pre>
         </details>
+      </div>
+
+      <div class="panel-box">
+        <div class="cap">Depuración</div>
+        <label class="check">
+          <input type="checkbox" :checked="ui.debug" @change="setDebug(($event.target as HTMLInputElement).checked)" />
+          Modo debug (para probar el análisis)
+        </label>
+        <div class="sub">Pensado para quien prueba la app: en la biblioteca marca con «?» los BPM de poca confianza, muestra la confianza y los tempos alternativos al pasar el cursor, y añade un botón CSV que copia el análisis de la lista. Solo afecta a este equipo.</div>
+        <ul v-if="ui.debug" class="notes">
+          <li>App <b>{{ appVersion }}</b> · commit <b>{{ appCommit }}</b></li>
+          <li>Versión del análisis: <b>{{ ANALYSIS_VERSION }}</b> (si cambia, todas las canciones se vuelven a analizar)</li>
+        </ul>
       </div>
 
       <div class="panel-box">

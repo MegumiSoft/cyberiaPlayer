@@ -23,6 +23,25 @@ export const state = reactive({
   selected: '',
 })
 
+/** Opciones de interfaz solo de este equipo. El modo debug muestra datos del análisis pensados para quien prueba la app. */
+const DEBUG_KEY = 'cyberia.debug'
+function readDebug(): boolean {
+  try {
+    return localStorage.getItem(DEBUG_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export const ui = reactive({ debug: readDebug() })
+export function setDebug(on: boolean): void {
+  ui.debug = on
+  try {
+    localStorage.setItem(DEBUG_KEY, on ? '1' : '0')
+  } catch {
+    /* sin almacenamiento: vale solo hasta cerrar la app */
+  }
+}
+
 export const activeCount = computed(() => state.jobs.filter((j) => ACTIVE.includes(j.status)).length)
 export const failedCount = computed(() => state.jobs.filter((j) => j.status === 'failed').length)
 export const finishedCount = computed(() => state.jobs.filter((j) => !ACTIVE.includes(j.status)).length)
