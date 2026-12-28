@@ -6,6 +6,17 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Para publicar un Release sin crear el tag a mano: escribe la versión (ej. v0.1.0). Vacío = solo compilar y dejar los archivos en Artifacts.'
+        required: false
+        default: ''
+        type: string
+      prerelease:
+        description: 'Marcar el Release como pre-lanzamiento (recomendado mientras se está probando)'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write # necesario para adjuntar los binarios a un Release cuando se sube un tag
@@ -108,7 +119,8 @@ jobs:
 
   release:
     name: Publicar Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Se publica al subir un tag v* o al lanzar el workflow a mano con una versión en `release_tag`.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -126,3 +138,7 @@ jobs:
             dist/*.dmg
             dist/SHA256SUMS
           generate_release_notes: true
+          # Con un tag v* el nombre sale del tag; lanzado a mano, de `release_tag` (se crea sobre el commit que se compiló).
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease }}
