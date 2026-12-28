@@ -255,14 +255,22 @@ func TestInstallFromServer(t *testing.T) {
 }
 
 func TestResolveNotInstalled(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	c := New(t.TempDir())
-	if _, _, err := c.Resolve(); runtime.GOOS == "linux" && !errors.Is(err, ErrNotInstalled) {
-		// En Linux solo se busca en PATH y en rutas del sistema; si el equipo tiene yt-dlp en
-		// /usr/local/bin el test no puede afirmar nada.
-		if _, statErr := os.Stat("/usr/local/bin/yt-dlp"); statErr != nil {
-			t.Errorf("esperaba ErrNotInstalled, got %v", err)
+	if runtime.GOOS != "linux" {
+		t.Skip("las rutas de búsqueda fijas del sistema solo se aíslan en Linux")
+	}
+	// Resolve busca en PATH y también en carpetas fijas: las del sistema y ~/.local/bin (donde `pip install --user`
+	// deja yt-dlp, como en el CI). Se aíslan PATH y HOME; si el equipo tiene yt-dlp en una carpeta del sistema el test
+	// no puede afirmar nada.
+	for _, d := range []string{"/usr/local/bin", "/usr/bin", "/snap/bin"} {
+		if _, err := os.Stat(filepath.Join(d, "yt-dlp")); err == nil {
+			t.Skipf("hay un yt-dlp del sistema en %s", d)
 		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	c := New(t.TempDir())
+	if _, _, err := c.Resolve(); !errors.Is(err, ErrNotInstalled) {
+		t.Errorf("esperaba ErrNotInstalled, got %v", err)
 	}
 }
 
