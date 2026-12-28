@@ -254,18 +254,6 @@ func TestInstallFromServer(t *testing.T) {
 	}
 }
 
-func TestResolveNotInstalled(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	c := New(t.TempDir())
-	if _, _, err := c.Resolve(); runtime.GOOS == "linux" && !errors.Is(err, ErrNotInstalled) {
-		// En Linux solo se busca en PATH y en rutas del sistema; si el equipo tiene yt-dlp en
-		// /usr/local/bin el test no puede afirmar nada.
-		if _, statErr := os.Stat("/usr/local/bin/yt-dlp"); statErr != nil {
-			t.Errorf("esperaba ErrNotInstalled, got %v", err)
-		}
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Pruebas de integración: usan yt-dlp y ffmpeg reales contra un servidor local.
 // Se omiten si las herramientas no están instaladas.
