@@ -2,7 +2,9 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { api } from '../api'
 import { errorText } from '../format'
+import { keyText } from '../player/analysis'
 import { current, forgetTrack, player, playIndex, stop } from '../player/engine'
+import { bpmText, rowInfo } from '../player/listinfo'
 import { loadLibrary, state, toast } from '../store'
 import type { LibTrack, Loudness, NormalizeResult } from '../types'
 
@@ -126,7 +128,7 @@ defineExpose({ open })
           <input id="nref" ref="input" v-model="query" type="text" placeholder="Busca por título o playlist…" spellcheck="false" :disabled="working" @keydown="onKey" />
           <ul class="pick">
             <li v-for="(r, i) in results" :key="r.track.id" :class="{ hot: i === idx, sel: ref_?.track.path === r.track.path }" @mouseenter="idx = i" @click="choose(i)">
-              <span class="pn">{{ r.track.title }}</span><span class="pc">{{ r.playlist }}</span>
+              <span class="pn">{{ r.track.title }}</span><span class="pb">{{ bpmText(rowInfo(r.track)) }} · {{ keyText(rowInfo(r.track).key, state.settings?.keyNotation ?? 'camelot') }}</span><span class="pc">{{ r.playlist }}</span>
             </li>
             <li v-if="!results.length" class="none">Sin resultados.</li>
           </ul>
